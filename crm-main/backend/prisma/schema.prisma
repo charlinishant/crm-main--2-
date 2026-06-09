@@ -1,0 +1,471 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model Project{
+  id Int @id @default(autoincrement())
+  name String
+  description String? @db.Text
+  reraProjectId Int?
+  salesId Int?
+  projectType String
+  possession Boolean @default(false)
+  address String? @db.Text
+  street String? 
+  locality String?
+  city String?
+  state String?
+  country String?
+  zip String?
+  longitude String?
+  latitude String?
+  inventory Boolean @default(false)
+  noOfTowers Int @default(0)
+  createdAt DateTime @default(now())
+  integratedPortals String @default("")
+  active Boolean @default(true)
+  tower Tower[] @relation("Project")
+  floor FloorPlan[] @relation("Project")
+  unit Unit[] @relation("Project")
+}
+
+model Tower{
+  id Int @id @default(autoincrement())
+  name String 
+  projectId Int
+  project Project @relation("Project",  fields: [projectId], references: [id])
+  totalFloor Int? @default(0)
+  reraTowerId String?
+  floors FloorPlan[] @relation("Tower")
+  units Unit[] @relation("Tower")
+}
+
+model FloorPlan{
+  id Int @id @default(autoincrement())
+  name String
+  projectId Int?
+  project Project? @relation("Project",  fields: [projectId], references: [id])
+  towerId Int?
+  tower Tower? @relation("Tower",  fields: [towerId], references: [id])
+  configurationLabel String?
+  status String? @default("Active")
+  unitStream String? @default("Sale Unit")
+  reraReference String?
+  type String?
+  category String?
+  bedrooms Int?
+  bathrooms Float?
+  balconies Int?
+  kitchenType String?
+  additionalRooms Json?
+
+  // Position and inventory
+  applicableFloorFrom Int?
+  applicableFloorTo Int?
+  unitNumbers String? @db.Text
+  totalUnitsOfPlan Int?
+  facing String?
+  cornerUnit Boolean? @default(false)
+  view Json?
+
+  // Area
+  autoCalc Boolean? @default(true)
+  measure String?
+  carpet Float?
+  saleable Float?
+  loading Float?
+  coverArea Float?
+  builtupArea Float?
+  loadingBasis String? @default("On Carpet")
+  balconyArea Float?
+  enclosedBalconyUtility Float?
+  terraceArea Float?
+  flowerBedPocketTerrace Float?
+  serviceSlabAcLedge Float?
+  refugeAreaShare Float?
+
+  // Parking and extras
+  carParkingSlots Int?
+  parkingType String?
+  twoWheelerSlots Int?
+  basementStoreroom Float?
+
+  //costing
+  rateBasis String? @default("On Carpet")
+  baseRate Float?
+
+  basePrice Float?
+  floorRisePerSqft Float?
+  baseFloorForFloorRise Int?
+  cornerPlcPercent Float?
+  viewPlcPercent Float?
+  facingPlcPercent Float?
+
+  // Other charges
+  clubMembership Float?
+  infrastructureDevelopmentCharges Float?
+  infrastructureDevelopmentChargeBasis String?
+  legalDocumentation Float?
+  gstPercent Float? @default(5)
+  stampDutyPercent Float? @default(6)
+  registrationPercent Float? @default(1)
+  advanceMaintenanceMonths Int?
+  maintenanceRatePerSqftPerMonth Float?
+  sinkingFundCorpus Float?
+  societyFormationCharges Float?
+
+  // Documents and linked entities
+  floorPlanImages Json?
+  brochurePageReference String?
+  walkthrough3dLink String?
+  paymentPlan String?
+  allotmentLetterTemplate String?
+  agreementTemplate String?
+
+  units Unit[] @relation("Floor")
+}
+
+model UnitModel{
+  id Int @id @default(autoincrement())
+  name String 
+  floor Int?
+  unitIndex Int?
+  baseRate Float? 
+  basePrice Float?
+  propertyPurpose String? 
+  unitId Int
+  unit Unit @relation(fields: [unitId], references: [id])
+}
+
+
+model Unit{
+  id Int @id @default(autoincrement())
+  unitList UnitModel[]
+  projectId Int?
+  project Project? @relation("Project",  fields: [projectId], references: [id])
+  towerId Int?
+  tower Tower? @relation("Tower",  fields: [towerId], references: [id])
+  floorId Int?
+  floor FloorPlan? @relation("Floor",  fields: [floorId], references: [id])
+  type String?
+  category String?
+  bedrooms Int? 
+  bathrooms Int?
+
+  measure String?
+  carpet Float?
+  saleable Float?
+  loading Float?
+  description String @db.Text
+
+  bookings Booking[]
+}   
+
+enum Role{
+  PRE_SALES
+  SALES
+  POST_SALES
+  MANAGER
+  ADMIN
+  AGENCY_USER
+  AGENT
+}
+
+enum Department{
+  PRE_SALES
+  SALES
+  POST_SALES
+}
+model User{
+  id Int @id @default(autoincrement())
+  isActive Boolean @default(true)
+
+  //personal details
+  username String? @unique
+  email String @unique
+  password String?
+  firstName String?
+  lastName  String?
+  phone String? @unique @db.Char(10)
+  secondaryPhone String? @db.Char(10)
+  timeZone String?
+
+  //custom fields
+  linkedUrl String? 
+  description String?
+
+  // Professional details
+  role Role?
+  department Department?
+
+  defaultRouting Boolean? @default(false)
+  defaultRoutingRule Boolean? @default(false)
+  autoRoster Boolean? @default(false)
+  teamId Int?
+  team Team? @relation("Team", fields: [teamId], references: [id])
+  
+  leads Lead[]
+  callLogs CallLog[] @relation("AgentCallLogs")
+  tasks Task[] @relation("AssignedTo")
+  assignedTasks Task[] @relation("AssignedBy")
+  // Other settings
+  pushNotification Boolean? @default(false)
+  gpsTracking Boolean? @default(false)
+  
+}
+
+enum ContactType{
+  OFFICE
+  PERSONAL
+}
+
+enum Type{
+  MEETINGROOMS
+  DESKS
+  PRIVATEOFFICES
+  CABINS
+}
+
+enum Gender{
+  MALE
+  FEMALE
+}
+
+enum AddressType{
+  HOME
+  OFFICE
+}
+
+enum Status{
+  New
+  Qualified
+  In_sourcing
+  In_closing
+  Booked
+  Unqualified
+}
+model Lead{
+  id Int @id @default(autoincrement())
+  deletedAt DateTime? 
+
+  is_active Boolean @default(true)
+  is_delete Boolean @default(false)
+  // basic profile
+  salutation String?
+  firstName String?
+  lastName  String?
+  emails Json?
+  phones Json?
+  status Status?
+  timeZone String?
+  tags String?
+  interestedProjects String?
+  teamId Int?
+  team User? @relation(fields: [teamId], references: [id])
+  channelPartner String?
+  conductSiteVisit String?
+  conductSiteDate DateTime?
+  leadAddress LeadAddress[]
+  companyName String?
+  type String?
+  carpetArea String?
+  seats Int
+  tenure Float
+  leadReassigned Boolean? @default(false)
+  gender Gender?
+  occupations String?
+
+  // personal details
+  age Int?
+  birthday DateTime?
+  maritalStatus Boolean?
+  anniversary DateTime?
+  industry String
+  personalAddress PersonalAddress[]
+  url Json?
+  education Json?
+  companyTitle Json?
+  income Json?
+
+  // requirement
+  purpose Json?
+  nri Boolean @default(false)  
+  budgetMin Int? @default(0)
+  budgetMax Int? @default(0)
+  possessionMin String?
+  possessionMax String?
+  area String?
+  fundingSource String?
+  transactionType String? @default("")
+  propertyType String?
+  configration String?
+  budget String?
+  bathroomPreferences String?
+  furnishing String?
+  facing String?
+  locationPreferences String?
+
+
+  bookings Booking[]
+  callLogs CallLog[]
+
+}
+
+model CallLog {
+  id           Int      @id @default(autoincrement())
+  leadId       Int
+  lead         Lead     @relation(fields: [leadId], references: [id])
+  agentId      Int?
+  agent        User?    @relation("AgentCallLogs", fields: [agentId], references: [id])
+  phone        String
+  agentPhone   String?
+  provider     String
+  callId       String?  @unique
+  status       String
+  duration     Int?
+  recordingUrl String?
+  disposition  String?
+  startedAt    DateTime?
+  endedAt      DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([agentId])
+  @@index([status])
+  @@index([disposition])
+  @@index([createdAt])
+}
+
+model Booking{
+  id Int @id @default(autoincrement())
+  leadId Int?
+  lead Lead? @relation(fields: [leadId], references: [id])
+  unitCount Int?
+  unitId Int?
+  unit Unit? @relation(fields: [unitId], references: [id])
+  customerName String?
+  stage String? @default("Tentative")
+  projectDetails String?
+  bookedOn DateTime?
+  saleableArea Float?
+  basePrice Float?
+  baseRate Float?
+  source String?
+  bookedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  costSheet CostSheet[]
+  paymentSchedule PaymentSchedule[]
+}
+
+model CostSheet{
+  id Int @id @default(autoincrement())
+  fieldName String 
+  orignalValue Float?
+  costType String @default("Discount")
+  inputField Float?
+  newValue Float
+
+  bookingId Int @unique
+  booking Booking @relation(fields: [bookingId], references: [id])
+}
+
+model PaymentSchedule{
+  id Int @id @default(autoincrement())
+  name String
+  towerMilestone String
+  value Float?
+  amount Float?
+  taxes Float?
+  tds Float?
+  grandTotal Float
+
+  bookingId Int @unique
+  booking Booking @relation(fields: [bookingId], references: [id])
+}
+model LeadAddress{
+  id Int @id @default(autoincrement())
+  address String?
+  street String?
+  city String?
+  state String?
+  country String?
+  zip String?
+  leadId Int 
+  lead Lead @relation(fields: [leadId],references: [id])
+}
+
+model PersonalAddress{
+  id Int @id @default(autoincrement())
+  type AddressType?
+  address String?
+  street String?
+  city String?
+  state String?
+  country String?
+  zip String?
+  leadId Int 
+  lead Lead @relation(fields: [leadId],references: [id])
+}
+
+
+model LeadNote {
+  id Int @id @default(autoincrement())
+  leadId Int
+  note String @db.Text
+  owner String?
+  createdAt DateTime @default(now())
+}
+
+
+model Team{
+  id Int @id @default(autoincrement())
+  name String
+  location String?
+  parentId Int?
+  parent Team? @relation("ParentTeam", fields: [parentId], references: [id])
+  teams Team[] @relation("ParentTeam")
+  users User[] @relation("Team") 
+}
+
+model Task{
+  id Int @id @default(autoincrement())
+  title String
+  description String? @db.Text
+  remark String? @db.Text
+  type String? @default("Folllow up")
+  status String? @default("Open")
+  priority String? @default("Medium")
+  dueDate DateTime?
+  dueTime String?
+  assigneeId Int?
+  assigneeName String?
+  assign User? @relation("AssignedTo", fields: [assigneeId], references: [id])
+  assignedById  Int?
+  assignedByName String?
+  assignedBy User? @relation("AssignedBy", fields: [assignedById], references: [id])
+  attachments Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+model EmailLog{
+  id Int @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  from String
+  to String
+  success Boolean @default(false)
+  error String?
+}

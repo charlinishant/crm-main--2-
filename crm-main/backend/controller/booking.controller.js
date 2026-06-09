@@ -1,0 +1,172 @@
+const prisma = require("../lib/prisma")
+
+const toNumberOrNull = (value) => {
+  if (value === "" || value === null || value === undefined) return null
+  const number = Number(value)
+  return Number.isNaN(number) ? null : number
+}
+
+exports.createBooking = async (req, res) => {
+  try {
+    const data = req.body
+    let createdBookingId = null
+
+    await prisma.$transaction(async(tx)=>{
+      let  bookingData =  {
+          leadId: toNumberOrNull(data.leadId),
+          unitCount: data.unitCount || null,
+          customerName: data.customerName || null,
+          stage: data.stage || "Tentative",
+          projectDetails: data.projectDetails || null,
+          bookedOn: data.bookedOn ? new Date(data.bookedOn) : null,
+          saleableArea: toNumberOrNull(data.saleableArea),
+          basePrice: toNumberOrNull(data.basePrice),
+          baseRate: toNumberOrNull(data.baseRate),
+          source: data.source || null,
+          bookedBy: data.bookedBy || null,
+        }
+      
+      if(data.unitId){
+        bookingData.unitId = data.unitId
+      }
+
+      const booking = await tx.booking.create({
+        data:bookingData,
+      })
+      createdBookingId = booking.id
+
+      let costSheetData = Array.isArray(req.body.costSheet) ? req.body.costSheet : []
+      const firstCostSheet = costSheetData[0]
+
+      if (firstCostSheet) {
+        await tx.costSheet.create({
+          data: {
+            fieldName: firstCostSheet.fieldName,
+            orignalValue: toNumberOrNull(firstCostSheet.orignalValue),
+            costType: firstCostSheet.costType || "Discount",
+            inputField: toNumberOrNull(firstCostSheet.inputField),
+            newValue: Number(firstCostSheet.newValue) || 0,
+            bookingId: booking.id,
+          },
+        })
+      }
+
+      
+      let paymentScheduleData = Array.isArray(data.paymentSchedule) ? data.paymentSchedule : []
+      const firstPaymentSchedule = paymentScheduleData[0]
+
+      if (firstPaymentSchedule) {
+        await tx.paymentSchedule.create({
+          data: {
+            name: firstPaymentSchedule.name,
+            towerMilestone: firstPaymentSchedule.towerMilestone,
+            value: toNumberOrNull(firstPaymentSchedule.value),
+            amount: toNumberOrNull(firstPaymentSchedule.amount),
+            taxes: toNumberOrNull(firstPaymentSchedule.taxes),
+            tds: toNumberOrNull(firstPaymentSchedule.tds),
+            grandTotal: Number(firstPaymentSchedule.grandTotal) || 0,
+            bookingId: booking.id,
+          },
+        })
+      }
+      
+      
+      
+    })
+
+    const createdBooking = await prisma.booking.findFirst({
+      where: { id: createdBookingId },
+      include: { costSheet: true, paymentSchedule: true },
+      orderBy: { createdAt: "desc" },
+    })
+
+    res.status(201).json(
+      createdBooking
+        ? { ...createdBooking, unit: data.unit || null }
+        : { message: "Booking create successfully", unit: data.unit || null }
+    )
+  } catch (error) {
+    console.log(error)
+    res.status(500).json({ message: "Something went wrong" })
+  }
+}
+
+exports.getBookings = async (req, res) => {
+  try {
+    const { id } = req.params
+
+    if (id) {
+      const booking = await prisma.booking.findUnique({ where: { id: Number(id) } })
+      if (!booking) return res.status(404).json({ message: "Booking not found" })
+      return res.status(200).json(booking)
+    }
+
+    const page = parseInt(req.query.page) || 1
+    const limit = parseInt(req.query.limit) || 10
+    const skip = (page - 1) * limit
+    const where = req.query.leadId ? { leadId: Number(req.query.leadId) } : {}
+
+    const totalItems = await prisma.booking.count({ where })
+    const data = await prisma.booking.findMany({
+      where,
+      skip,
+      take: limit,
+      include:{costSheet:true, paymentSchedule:true },
+      orderBy: { createdAt: "desc" },
+    })
+
+    res.status(200).json({ page, limit, totalItems, data })
+  } catch (error) {
+    console.log(error)
+    res.status(500).json({ message: "Something went wrong" })
+  }
+}
+
+exports.updateBooking = async (req, res) => {
+  try {
+    const id = Number(req.params.id)
+    const data = req.body
+    const booking = await prisma.booking.findUnique({ where: { id } })
+
+    if (!booking) return res.status(404).json({ message: "Booking not found" })
+
+    const updateData = {}
+
+    if (data.customerName !== undefined) updateData.customerName = data.customerName
+    if (data.stage !== undefined) updateData.stage = data.stage
+    if (data.projectDetails !== undefined) updateData.projectDetails = data.projectDetails
+    if (data.bookedOn !== undefined) updateData.bookedOn = data.bookedOn ? new Date(data.bookedOn) : null
+    if (data.saleableArea !== undefined) updateData.saleableArea = toNumberOrNull(data.saleableArea)
+    if (data.basePrice !== undefined) updateData.basePrice = toNumberOrNull(data.basePrice)
+    if (data.baseRate !== undefined) updateData.baseRate = toNumberOrNull(data.baseRate)
+    if (data.source !== undefined) updateData.source = data.source
+    if (data.bookedBy !== undefined) updateData.bookedBy = data.bookedBy
+    if (data.unitId !== undefined) updateData.unitId = toNumberOrNull(data.unitId)
+
+    if (!Object.keys(updateData).length) {
+      return res.status(400).json({ message: "No booking fields provided" })
+    }
+
+    const result = await prisma.booking.update({
+      where: { id },
+      data: updateData,
+      include: { costSheet: true, paymentSchedule: true },
+    })
+
+    res.status(200).json(result)
+  } catch (error) {
+    console.log(error)
+    res.status(500).json({ message: "Something went wrong" })
+  }
+}
+
+exports.deleteBooking = async (req, res) => {
+  try {
+    const id = Number(req.params.id)
+    await prisma.booking.delete({ where: { id } })
+    res.status(200).json({ message: "Booking deleted successfully" })
+  } catch (error) {
+    console.log(error)
+    res.status(500).json({ message: "Something went wrong" })
+  }
+}
